@@ -1,0 +1,38 @@
+---
+// The app shell. The Worker serves this file for every page route, and
+// React Router takes over in the browser.
+import '../styles/globals.css';
+---
+
+<!doctype html>
+<html lang="id" data-mode="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111316" media="(prefers-color-scheme: dark)" />
+    <title>Sorot · Jadwal dan gaji host live untuk toko online</title>
+    <meta
+      name="description"
+      content="Atur jadwal host live TikTok Shop dan Shopee Live, catat GMV tiap sesi, dan hitung gaji, komisi, dan bonus host otomatis. Mulai gratis."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sorot" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:title" content="Sorot · Jadwal dan gaji host live" />
+    <meta
+      property="og:description"
+      content="Jadwal host live, GMV per sesi, dan slip gaji host dalam satu tempat."
+    />
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      import '../main.tsx';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,137 @@
+/* Sorot tokens: the Bukulist monochrome system. Neutral surfaces and ink
+   actions in both modes; colour is kept for a few jobs only:
+   - Cobalt: the one primary call to action on the public homepage.
+   - Live red: the on-air dot and nothing else; always with a word or glyph.
+   - Gold: money a host earned (payslip totals, the top rank).
+   - Status: success, warning, error, always paired with text. */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: Newsreader;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/newsreader-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: Newsreader;
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/newsreader-latin-italic.woff2') format('woff2');
+}
+
+:root,
+[data-mode='light'] {
+  --bg: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-deep: #f7f7f8;
+  --fg: #0f1216;
+  --fg-muted: #4f5359;
+  --fg-faint: #6a6d74;
+  --line: #dee0e2;
+  --line-strong: #7e8085;
+  --accent: #0f1216;
+  --accent-strong: #2b2f36;
+  --on-accent: #ffffff;
+  --selection: #e9eaec;
+  --input: #f1f2f4;
+  --hover: var(--selection);
+  --error: #b53700;
+  --success: oklch(48% 0.09 150);
+  --warning-ink: oklch(45% 0.1 70);
+  --warning-soft: oklch(95% 0.05 85);
+  --highlight: #8f6400;
+  --live: #d9162d;
+  --live-soft: color-mix(in oklch, var(--live) 10%, var(--bg));
+  --cobalt: #2563eb;
+  --cobalt-strong: #1d4ed8;
+  --on-cobalt: #ffffff;
+  --receipt-paper: #fdfdfb;
+  --receipt-ink: #16181b;
+  --hero-bg: #0f1216;
+  --on-hero: #f0f2f4;
+  --on-hero-muted: #b0b4bc;
+  --material-bar: color-mix(in srgb, var(--bg) 88%, transparent);
+  --shadow-soft: 0 1px 2px rgb(15 18 22 / 0.06), 0 4px 12px rgb(15 18 22 / 0.06);
+  --shadow-modal: 0 12px 40px rgb(15 18 22 / 0.18);
+}
+
+[data-mode='dark'] {
+  --bg: #111316;
+  --bg-elevated: #1a1c20;
+  --bg-deep: #1a1c20;
+  --fg: #f0f2f4;
+  --fg-muted: #b0b4bc;
+  --fg-faint: #91959e;
+  --line: #2b2e33;
+  --line-strong: #6b6f76;
+  --accent: #f0f2f4;
+  --accent-strong: #d5d8dd;
+  --on-accent: #111316;
+  --selection: #2a2d32;
+  --input: #24262b;
+  --error: #fe825c;
+  --success: oklch(78% 0.11 150);
+  --warning-ink: oklch(85% 0.12 85);
+  --warning-soft: oklch(30% 0.05 85);
+  --highlight: #f8c143;
+  --live: #ff6367;
+  --live-soft: color-mix(in oklch, var(--live) 16%, var(--bg));
+  --hero-bg: #1a1c20;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
+  --shadow-modal: 0 12px 40px rgb(0 0 0 / 0.5);
+}
+
+:root {
+  --font-body: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-quote: Newsreader, Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --focus: var(--accent);
+
+  --radius-button: 8px;
+  --radius-chip: 8px;
+  --radius-card: 12px;
+  --radius-inner: 6px;
+  --radius-pill: 999px;
+
+  --xs: 4px;
+  --sm: 8px;
+  --md: 16px;
+  --lg: 24px;
+  --xl: 32px;
+  --2xl: 48px;
+  --3xl: 72px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+}
