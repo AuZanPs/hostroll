@@ -1,5 +1,5 @@
 {
-  "name": "@sorot/api",
+  "name": "@hostroll/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,13 +10,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply sorot-local --local",
-    "db:migrate:prod": "wrangler d1 migrations apply sorot --env production --remote"
+    "db:migrate:local": "wrangler d1 migrations apply hostroll-local --local",
+    "db:migrate:prod": "wrangler d1 migrations apply hostroll --env production --remote"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
     "@paralleldrive/cuid2": "^3.0.0",
-    "@sorot/shared": "workspace:*",
+    "@hostroll/shared": "workspace:*",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",

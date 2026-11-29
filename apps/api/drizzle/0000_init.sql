@@ -123,7 +123,7 @@ CREATE TABLE `workspaces` (
 	`id` text PRIMARY KEY NOT NULL,
 	`owner_id` text NOT NULL,
 	`name` text NOT NULL,
-	`plan` text DEFAULT 'gratis' NOT NULL,
+	`plan` text DEFAULT 'free' NOT NULL,
 	`plan_until` integer,
 	`created_at` integer DEFAULT (CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) NOT NULL,
 	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade

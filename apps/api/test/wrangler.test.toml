@@ -1,0 +1,8 @@
+# Bindings for the route tests only: an in-memory D1, no assets, no secrets.
+name = "hostroll-test"
+compatibility_date = "2026-09-03"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hostroll-test"
+database_id = "00000000-0000-0000-0000-000000000000"

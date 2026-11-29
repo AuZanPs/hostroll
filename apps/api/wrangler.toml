@@ -1,4 +1,4 @@
-name = "sorot-local"
+name = "hostroll-local"
 main = "src/index.ts"
 compatibility_date = "2026-09-03"
 
@@ -21,8 +21,8 @@ port = 8787
 # APP_ENV=development and its URLs in .dev.vars, which override these.
 [vars]
 APP_ENV = "production"
-BETTER_AUTH_URL = "https://sorot.id"
-CORS_ORIGINS = "https://sorot.id"
+BETTER_AUTH_URL = "https://hostroll.app"
+CORS_ORIGINS = "https://hostroll.app"
 MIDTRANS_IS_PRODUCTION = "true"
 
 # Per-IP fence on sign-in and sign-up, counted at each Cloudflare location.
@@ -31,24 +31,30 @@ name = "AUTH_LIMIT"
 namespace_id = "2001"
 simple = { limit = 20, period = 60 }
 
+# Per-IP fence on payslip share links and the Midtrans notification.
+[[ratelimits]]
+name = "PUBLIC_LIMIT"
+namespace_id = "2003"
+simple = { limit = 60, period = 60 }
+
 # Local SQLite under .wrangler/. The id is a placeholder locally.
 [[d1_databases]]
 binding = "DB"
-database_name = "sorot-local"
+database_name = "hostroll-local"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "drizzle"
 
 # ─── Production ──────────────────────────────────────────────────────────
-# Create the database first (`wrangler d1 create sorot`) and paste its id.
+# Create the database first (`wrangler d1 create hostroll`) and paste its id.
 # Secrets: `wrangler secret put BETTER_AUTH_SECRET --env production`, and the
 # same for MIDTRANS_SERVER_KEY once the Midtrans account is approved.
 [env.production]
-name = "sorot"
+name = "hostroll"
 
 [env.production.vars]
 APP_ENV = "production"
-BETTER_AUTH_URL = "https://sorot.id"
-CORS_ORIGINS = "https://sorot.id"
+BETTER_AUTH_URL = "https://hostroll.app"
+CORS_ORIGINS = "https://hostroll.app"
 # Live Midtrans. With a sandbox key, checkout stays shut in production unless
 # ALLOW_SANDBOX_CHECKOUT = "true" is set here for a staging test.
 MIDTRANS_IS_PRODUCTION = "true"
@@ -58,8 +64,13 @@ name = "AUTH_LIMIT"
 namespace_id = "2002"
 simple = { limit = 20, period = 60 }
 
+[[env.production.ratelimits]]
+name = "PUBLIC_LIMIT"
+namespace_id = "2004"
+simple = { limit = 60, period = 60 }
+
 [[env.production.d1_databases]]
 binding = "DB"
-database_name = "sorot"
+database_name = "hostroll"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "drizzle"

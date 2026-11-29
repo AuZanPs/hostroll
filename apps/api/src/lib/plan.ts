@@ -1,5 +1,5 @@
 import { and, count, eq } from 'drizzle-orm';
-import { effectivePlan, PLANS, type Plan } from '@sorot/shared';
+import { effectivePlan, PLANS, type Plan } from '@hostroll/shared';
 import type { Db } from '../db';
 import { schema } from '../db';
 
@@ -9,7 +9,7 @@ export async function workspacePlan(db: Db, workspaceId: string): Promise<Plan> 
     .from(schema.workspaces)
     .where(eq(schema.workspaces.id, workspaceId))
     .limit(1);
-  return PLANS[effectivePlan(ws?.plan ?? 'gratis', ws?.planUntil ?? null)];
+  return PLANS[effectivePlan(ws?.plan ?? 'free', ws?.planUntil ?? null)];
 }
 
 export async function activeHostCount(db: Db, workspaceId: string, exceptId?: string) {

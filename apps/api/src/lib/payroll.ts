@@ -7,7 +7,7 @@ import {
   wibToMs,
   type PayScheme,
   type PayrollRow,
-} from '@sorot/shared';
+} from '@hostroll/shared';
 import type { Db } from '../db';
 import { schema } from '../db';
 

@@ -885,7 +885,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'gratis'"
+          "default": "'free'"
         },
         "plan_until": {
           "name": "plan_until",

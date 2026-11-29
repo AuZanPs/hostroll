@@ -7,8 +7,8 @@ const env = { MIDTRANS_SERVER_KEY: 'SB-Mid-server-test', MIDTRANS_IS_PRODUCTION:
 
 describe('Midtrans notification', () => {
   it('accepts the documented signature and rejects a tampered one', async () => {
-    const body = { order_id: 'SRT-1', status_code: '200', gross_amount: '149000.00' };
-    const signature_key = await sha512Hex(`SRT-1200149000.00${env.MIDTRANS_SERVER_KEY}`);
+    const body = { order_id: 'HRL-1', status_code: '200', gross_amount: '149000.00' };
+    const signature_key = await sha512Hex(`HRL-1200149000.00${env.MIDTRANS_SERVER_KEY}`);
     expect(await verifyNotification(env, { ...body, signature_key })).toBe(true);
     expect(await verifyNotification(env, { ...body, gross_amount: '1.00', signature_key })).toBe(false);
     expect(await verifyNotification({ MIDTRANS_SERVER_KEY: '' }, { ...body, signature_key })).toBe(false);

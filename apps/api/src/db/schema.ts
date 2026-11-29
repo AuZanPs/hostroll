@@ -1,5 +1,5 @@
 /**
- * Sorot — D1 (SQLite) schema.
+ * Hostroll — D1 (SQLite) schema.
  *
  * Instants are integer UTC milliseconds (Drizzle reads them as numbers here,
  * not Dates, so the shared WIB helpers work on them directly). Money is whole
@@ -8,7 +8,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { createId } from '@paralleldrive/cuid2';
-import type { CommissionTier, PayBreakdown, PayScheme } from '@sorot/shared';
+import type { CommissionTier, PayBreakdown, PayScheme } from '@hostroll/shared';
 
 const NOW_MS = sql`(CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))`;
 const ts = (name: string) => integer(name, { mode: 'timestamp_ms' });
@@ -89,9 +89,9 @@ export const workspaces = sqliteTable('workspaces', {
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
-  plan: text('plan', { enum: ['gratis', 'toko', 'studio'] })
+  plan: text('plan', { enum: ['free', 'shop', 'studio'] })
     .notNull()
-    .default('gratis'),
+    .default('free'),
   planUntil: ms('plan_until'),
   createdAt: ms('created_at').notNull().default(NOW_MS),
 });
@@ -117,7 +117,11 @@ export const hosts = sqliteTable(
     noShowPenalty: integer('no_show_penalty').notNull().default(0),
     createdAt: ms('created_at').notNull().default(NOW_MS),
   },
-  (t) => [index('hosts_workspace_idx').on(t.workspaceId)],
+  (t) => [
+    index('hosts_workspace_idx').on(t.workspaceId),
+    // One name per shop, ignoring case, so payroll rows and slips never mix up two hosts.
+    uniqueIndex('hosts_workspace_name_idx').on(t.workspaceId, sql`lower(${t.name})`),
+  ],
 );
 
 // ─── live_sessions: one scheduled slot on air, and what it sold ──────────
@@ -130,7 +134,7 @@ export const liveSessions = sqliteTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     hostId: text('host_id').references(() => hosts.id, { onDelete: 'set null' }),
     platform: text('platform', {
-      enum: ['tiktok', 'shopee', 'lazada', 'tokopedia', 'lainnya'],
+      enum: ['tiktok', 'shopee', 'lazada', 'tokopedia', 'other'],
     }).notNull(),
     channel: text('channel').notNull().default(''),
     startsAt: ms('starts_at').notNull(),
@@ -182,7 +186,7 @@ export const payments = sqliteTable(
     workspaceId: text('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
-    plan: text('plan', { enum: ['toko', 'studio'] }).notNull(),
+    plan: text('plan', { enum: ['shop', 'studio'] }).notNull(),
     amount: integer('amount').notNull(),
     status: text('status', { enum: ['pending', 'paid', 'failed', 'expired', 'refunded'] })
       .notNull()

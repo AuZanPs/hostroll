@@ -1,10 +1,20 @@
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
-import type { Payslip } from '@sorot/shared';
+import type { Payslip } from '@hostroll/shared';
 import { schema } from '../db';
+import { clientIp, overLimit } from '../lib/ratelimit';
 import type { AppContext } from '../types';
 
 const app = new Hono<AppContext>();
+
+// Mounted at /api/public only, so this covers nothing else. A share token
+// has 192 random bits; the limit just keeps scrapers from hammering D1.
+app.use('*', async (c, next) => {
+  if (await overLimit(c.env.PUBLIC_LIMIT, `public:${clientIp(c)}`)) {
+    return c.json({ error: 'rate_limited' }, 429);
+  }
+  await next();
+});
 
 /** A host's payslip by its share token. No account, no shop data beyond the slip. */
 app.get('/payslip/:token', async (c) => {

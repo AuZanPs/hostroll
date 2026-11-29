@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { and, eq, gt, lt } from 'drizzle-orm';
 import { z } from 'zod';
-import { addDays, computePay, monthParam, monthRange, wibToMs } from '@sorot/shared';
+import { addDays, computePay, monthParam, monthRange, wibToMs } from '@hostroll/shared';
 import { schema } from '../db';
 import { randomToken } from '../lib/crypto';
 import { csvField, payrollFor, schemeOf } from '../lib/payroll';
@@ -24,19 +24,19 @@ app.get('/export.csv', async (c) => {
   const month = monthParam.safeParse(c.req.query('month'));
   if (!month.success) return c.json({ error: 'invalid_month' }, 400);
   const plan = await workspacePlan(c.var.db, c.var.workspaceId);
-  if (plan.id === 'gratis') return c.json({ error: 'plan_required', plan: 'toko' }, 402);
+  if (plan.id === 'free') return c.json({ error: 'plan_required', plan: 'shop' }, 402);
   const rows = await payrollFor(c.var.db, c.var.workspaceId, month.data);
   const header = [
     'host',
-    'sesi_selesai',
-    'tidak_hadir',
-    'menit_live',
+    'sessions_done',
+    'no_shows',
+    'live_minutes',
     'gmv',
-    'gaji_pokok',
-    'komisi_persen',
-    'komisi',
-    'bonus_kehadiran',
-    'potongan',
+    'base_pay',
+    'commission_percent',
+    'commission',
+    'attendance_bonus',
+    'penalty',
     'total',
   ];
   const lines = rows.map((r) =>
@@ -59,7 +59,8 @@ app.get('/export.csv', async (c) => {
   return new Response(`﻿${[header.join(','), ...lines].join('\r\n')}\r\n`, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="gaji-host-${month.data}.csv"`,
+      'Cache-Control': 'private, no-store',
+      'Content-Disposition': `attachment; filename="host-payroll-${month.data}.csv"`,
     },
   });
 });
@@ -72,7 +73,7 @@ app.get('/export.csv', async (c) => {
 app.post('/issue', body(z.object({ hostId: z.string().min(1), month: monthParam })), async (c) => {
   const { hostId, month } = c.req.valid('json');
   const plan = await workspacePlan(c.var.db, c.var.workspaceId);
-  if (!plan.payslipLinks) return c.json({ error: 'plan_required', plan: 'toko' }, 402);
+  if (!plan.payslipLinks) return c.json({ error: 'plan_required', plan: 'shop' }, 402);
   const [host] = await c.var.db
     .select()
     .from(schema.hosts)

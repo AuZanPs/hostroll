@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `hosts_workspace_name_idx` ON `hosts` (`workspace_id`,lower("name"));

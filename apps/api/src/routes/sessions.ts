@@ -1,17 +1,22 @@
 import { Hono } from 'hono';
-import { and, asc, eq, gt, lt, ne } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, gt, lt, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   DAY_MS,
+  MAX_SESSIONS_PER_WEEK,
   addDays,
-  sessionInput,
-  sessionResultInput,
+  day,
+  inSessionWindow,
+  sessionSpan,
+  weekStart,
+  wibDate,
   wibToMs,
   type LiveSession,
   type SessionInput,
-} from '@sorot/shared';
+} from '@hostroll/shared';
 import type { Db } from '../db';
 import { schema } from '../db';
+import { sessionResultWrite, sessionWrite, weekInput } from '../lib/limits';
 import { requireUser, requireWorkspace } from '../lib/session';
 import { body } from '../lib/validate';
 import type { AppContext } from '../types';
@@ -35,12 +40,30 @@ export function toSession(row: typeof schema.liveSessions.$inferSelect): LiveSes
   };
 }
 
-/** WIB wall-clock input to instants. An end at or before the start runs past midnight. */
-function span(input: Pick<SessionInput, 'date' | 'start' | 'end'>) {
-  const startsAt = wibToMs(input.date, input.start);
-  let endsAt = wibToMs(input.date, input.end);
-  if (endsAt <= startsAt) endsAt += DAY_MS;
-  return { startsAt, endsAt };
+const span = (input: Pick<SessionInput, 'date' | 'start' | 'end'>) =>
+  sessionSpan(input.date, input.start, input.end);
+
+/** The Monday-to-Sunday WIB week an instant falls in, as instants. */
+function weekOf(ms: number) {
+  const from = wibToMs(weekStart(wibDate(ms)));
+  return { from, to: from + 7 * DAY_MS };
+}
+
+/** Live (not cancelled) sessions that start in the week holding `startsAt`. */
+async function weekLoad(db: Db, workspaceId: string, startsAt: number, exceptId?: string) {
+  const { from, to } = weekOf(startsAt);
+  const conditions = [
+    eq(schema.liveSessions.workspaceId, workspaceId),
+    ne(schema.liveSessions.status, 'cancelled'),
+    gt(schema.liveSessions.startsAt, from - 1),
+    lt(schema.liveSessions.startsAt, to),
+  ];
+  if (exceptId) conditions.push(ne(schema.liveSessions.id, exceptId));
+  const [row] = await db
+    .select({ n: count() })
+    .from(schema.liveSessions)
+    .where(and(...conditions));
+  return row?.n ?? 0;
 }
 
 async function hostBelongs(db: Db, workspaceId: string, hostId: string | null) {
@@ -79,10 +102,7 @@ async function findClash(
   return clash ? toSession(clash) : null;
 }
 
-const range = z.object({
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
+const range = z.object({ from: day, to: day });
 
 /** Sessions that start between `from` and `to` (both WIB days, inclusive). */
 app.get('/', async (c) => {
@@ -105,12 +125,15 @@ app.get('/', async (c) => {
   return c.json({ sessions: rows.map(toSession) });
 });
 
-app.post('/', body(sessionInput), async (c) => {
+app.post('/', body(sessionWrite), async (c) => {
   const input = c.req.valid('json');
   if (!(await hostBelongs(c.var.db, c.var.workspaceId, input.hostId))) {
     return c.json({ error: 'host_not_found' }, 400);
   }
   const { startsAt, endsAt } = span(input);
+  if ((await weekLoad(c.var.db, c.var.workspaceId, startsAt)) >= MAX_SESSIONS_PER_WEEK) {
+    return c.json({ error: 'week_full', limit: MAX_SESSIONS_PER_WEEK }, 409);
+  }
   const clash = await findClash(c.var.db, c.var.workspaceId, input.hostId, startsAt, endsAt);
   if (clash) return c.json({ error: 'host_clash', clash }, 409);
   const [row] = await c.var.db
@@ -128,13 +151,25 @@ app.post('/', body(sessionInput), async (c) => {
   return c.json({ session: toSession(row!) }, 201);
 });
 
-app.patch('/:id', body(sessionInput), async (c) => {
+app.patch('/:id', body(sessionWrite), async (c) => {
   const id = c.req.param('id');
   const input = c.req.valid('json');
+  const [current] = await c.var.db
+    .select({ startsAt: schema.liveSessions.startsAt })
+    .from(schema.liveSessions)
+    .where(and(eq(schema.liveSessions.id, id), eq(schema.liveSessions.workspaceId, c.var.workspaceId)))
+    .limit(1);
+  if (!current) return c.json({ error: 'not_found' }, 404);
   if (!(await hostBelongs(c.var.db, c.var.workspaceId, input.hostId))) {
     return c.json({ error: 'host_not_found' }, 400);
   }
   const { startsAt, endsAt } = span(input);
+  if (
+    weekOf(startsAt).from !== weekOf(current.startsAt).from &&
+    (await weekLoad(c.var.db, c.var.workspaceId, startsAt, id)) >= MAX_SESSIONS_PER_WEEK
+  ) {
+    return c.json({ error: 'week_full', limit: MAX_SESSIONS_PER_WEEK }, 409);
+  }
   const clash = await findClash(c.var.db, c.var.workspaceId, input.hostId, startsAt, endsAt, id);
   if (clash) return c.json({ error: 'host_clash', clash }, 409);
   const [row] = await c.var.db
@@ -156,7 +191,7 @@ app.patch('/:id', body(sessionInput), async (c) => {
 });
 
 /** Record how a live went: done with its GMV, a no-show, or cancelled. */
-app.post('/:id/result', body(sessionResultInput), async (c) => {
+app.post('/:id/result', body(sessionResultWrite), async (c) => {
   const input = c.req.valid('json');
   const sold = input.status === 'done';
   const [current] = await c.var.db
@@ -203,62 +238,97 @@ app.post('/:id/result', body(sessionResultInput), async (c) => {
   return c.json({ session: toSession(row) });
 });
 
-/** Copy one week's schedule onto the next, skipping any slot that would clash. */
-app.post('/copy-week', body(z.object({ weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })), async (c) => {
-  const from = wibToMs(c.req.valid('json').weekStart);
+/**
+ * Copy one week's schedule onto the next, skipping any slot that would clash
+ * with the target week (or that is already there, for open slots), and
+ * stopping at the weekly cap. Clashes are found in memory against one read of
+ * the target week, and the copies go in as one batch, so a full week costs a
+ * handful of queries rather than one per slot.
+ */
+app.post('/copy-week', body(weekInput), async (c) => {
+  const db = c.var.db;
+  const ws = c.var.workspaceId;
+  const from = wibToMs(weekStart(c.req.valid('json').weekStart));
   const to = from + 7 * DAY_MS;
-  const rows = await c.var.db
-    .select()
-    .from(schema.liveSessions)
-    .where(
-      and(
-        eq(schema.liveSessions.workspaceId, c.var.workspaceId),
-        gt(schema.liveSessions.startsAt, from - 1),
-        lt(schema.liveSessions.startsAt, to),
-        ne(schema.liveSessions.status, 'cancelled'),
+  if (!inSessionWindow(to)) return c.json({ error: 'invalid_range' }, 400);
+  const notCancelled = ne(schema.liveSessions.status, 'cancelled');
+  const [rows, existing] = await Promise.all([
+    db
+      .select()
+      .from(schema.liveSessions)
+      .where(
+        and(
+          eq(schema.liveSessions.workspaceId, ws),
+          gt(schema.liveSessions.startsAt, from - 1),
+          lt(schema.liveSessions.startsAt, to),
+          notCancelled,
+        ),
+      )
+      .orderBy(asc(schema.liveSessions.startsAt)),
+    // The target week, plus a day either side for lives that cross into it.
+    db
+      .select()
+      .from(schema.liveSessions)
+      .where(
+        and(
+          eq(schema.liveSessions.workspaceId, ws),
+          gt(schema.liveSessions.startsAt, to - DAY_MS - 1),
+          lt(schema.liveSessions.startsAt, to + 8 * DAY_MS),
+          notCancelled,
+        ),
       ),
-    );
-  let copied = 0;
+  ]);
+  const taken = existing.map((r) => ({
+    hostId: r.hostId,
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    platform: r.platform,
+    channel: r.channel,
+  }));
+  let room =
+    MAX_SESSIONS_PER_WEEK - taken.filter((r) => r.startsAt >= to && r.startsAt < to + 7 * DAY_MS).length;
+  const copies: (typeof schema.liveSessions.$inferInsert)[] = [];
   let skipped = 0;
+  let full = false;
   for (const r of rows) {
     const startsAt = r.startsAt + 7 * DAY_MS;
     const endsAt = r.endsAt + 7 * DAY_MS;
-    const clash =
+    const clash = taken.some((t) =>
       r.hostId === null
         ? // An open slot has no host to clash with: skip it when the same slot
           // is already there, so copying twice does not duplicate it.
-          (
-            await c.var.db
-              .select({ id: schema.liveSessions.id })
-              .from(schema.liveSessions)
-              .where(
-                and(
-                  eq(schema.liveSessions.workspaceId, c.var.workspaceId),
-                  eq(schema.liveSessions.startsAt, startsAt),
-                  eq(schema.liveSessions.endsAt, endsAt),
-                  eq(schema.liveSessions.platform, r.platform),
-                  eq(schema.liveSessions.channel, r.channel),
-                  ne(schema.liveSessions.status, 'cancelled'),
-                ),
-              )
-              .limit(1)
-          )[0]
-        : await findClash(c.var.db, c.var.workspaceId, r.hostId, startsAt, endsAt);
-    if (clash) {
+          t.hostId === null &&
+          t.startsAt === startsAt &&
+          t.endsAt === endsAt &&
+          t.platform === r.platform &&
+          t.channel === r.channel
+        : t.hostId === r.hostId && t.startsAt < endsAt && t.endsAt > startsAt,
+    );
+    if (clash || room <= 0) {
+      if (!clash) full = true;
       skipped += 1;
       continue;
     }
-    await c.var.db.insert(schema.liveSessions).values({
-      workspaceId: c.var.workspaceId,
+    room -= 1;
+    taken.push({ hostId: r.hostId, startsAt, endsAt, platform: r.platform, channel: r.channel });
+    copies.push({
+      workspaceId: ws,
       hostId: r.hostId,
       platform: r.platform,
       channel: r.channel,
       startsAt,
       endsAt,
     });
-    copied += 1;
   }
-  return c.json({ copied, skipped });
+  // D1 takes at most 100 bound values per statement, and Drizzle binds every
+  // column of every row in a multi-row insert.
+  const CHUNK = Math.max(1, Math.floor(100 / Object.keys(getTableColumns(schema.liveSessions)).length));
+  const inserts = [];
+  for (let i = 0; i < copies.length; i += CHUNK) {
+    inserts.push(db.insert(schema.liveSessions).values(copies.slice(i, i + CHUNK)));
+  }
+  if (inserts.length > 0) await db.batch(inserts as [(typeof inserts)[number], ...typeof inserts]);
+  return c.json({ copied: copies.length, skipped, full });
 });
 
 app.delete('/:id', async (c) => {

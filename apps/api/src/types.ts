@@ -16,6 +16,8 @@ export type Bindings = {
   ALLOW_SANDBOX_CHECKOUT?: string;
   /** Per-IP limit on sign-in and sign-up (Workers rate limiting binding). */
   AUTH_LIMIT?: RateLimit;
+  /** Per-IP limit on payslip share-link lookups and the Midtrans notification. */
+  PUBLIC_LIMIT?: RateLimit;
 };
 
 export type SessionUser = { id: string; email: string; name: string | null };

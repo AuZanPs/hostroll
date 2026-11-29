@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { and, eq, gt, lt } from 'drizzle-orm';
-import { DAY_MS, addDays, computePay, gmvPerHour, weekStart, wibDate, wibToMs } from '@sorot/shared';
+import { DAY_MS, addDays, computePay, gmvPerHour, weekStart, wibDate, wibToMs } from '@hostroll/shared';
 import { schema } from '../db';
 import { schemeOf } from '../lib/payroll';
 import { workspacePlan } from '../lib/plan';
