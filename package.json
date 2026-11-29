@@ -1,5 +1,5 @@
 {
-  "name": "sorot",
+  "name": "hostroll",
   "version": "0.1.0",
   "private": true,
   "license": "UNLICENSED",
@@ -8,15 +8,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @sorot/web --filter @sorot/api dev",
-    "dev:web": "pnpm -F @sorot/web dev",
-    "dev:api": "pnpm -F @sorot/api dev",
-    "build": "pnpm -F @sorot/web build && pnpm -F @sorot/api build",
+    "dev": "pnpm --parallel --filter @hostroll/web --filter @hostroll/api dev",
+    "dev:web": "pnpm -F @hostroll/web dev",
+    "dev:api": "pnpm -F @hostroll/api dev",
+    "build": "pnpm -F @hostroll/web build && pnpm -F @hostroll/api build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present run test",
-    "db:generate": "pnpm -F @sorot/api db:generate",
-    "db:migrate:local": "pnpm -F @sorot/api db:migrate:local",
-    "deploy": "pnpm -F @sorot/web build && pnpm -F @sorot/api deploy"
+    "db:generate": "pnpm -F @hostroll/api db:generate",
+    "db:migrate:local": "pnpm -F @hostroll/api db:migrate:local",
+    "deploy": "pnpm -F @hostroll/web build && pnpm -F @hostroll/api deploy"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
