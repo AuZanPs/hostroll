@@ -1,0 +1,24 @@
+{
+  "name": "sorot",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @sorot/web --filter @sorot/api dev",
+    "dev:web": "pnpm -F @sorot/web dev",
+    "dev:api": "pnpm -F @sorot/api dev",
+    "build": "pnpm -F @sorot/web build && pnpm -F @sorot/api build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present run test",
+    "db:generate": "pnpm -F @sorot/api db:generate",
+    "db:migrate:local": "pnpm -F @sorot/api db:migrate:local",
+    "deploy": "pnpm -F @sorot/web build && pnpm -F @sorot/api deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
