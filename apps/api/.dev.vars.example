@@ -1,0 +1,10 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+APP_ENV=development
+BETTER_AUTH_URL=http://localhost:8787
+CORS_ORIGINS=http://localhost:5173,http://localhost:8787
+BETTER_AUTH_SECRET=change-me-to-a-long-random-string-of-32-chars-or-more
+# Midtrans sandbox server key (Dashboard > Settings > Access Keys, sandbox),
+# with MIDTRANS_IS_PRODUCTION=false. Leave the key empty to walk the flow with
+# a simulated checkout and the test settle button instead.
+MIDTRANS_IS_PRODUCTION=false
+MIDTRANS_SERVER_KEY=
