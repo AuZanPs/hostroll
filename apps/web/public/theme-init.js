@@ -2,7 +2,7 @@
 (function () {
   var mode = 'light';
   try {
-    var saved = localStorage.getItem('sorot-mode');
+    var saved = localStorage.getItem('hostroll-mode');
     if (saved === 'light' || saved === 'dark') mode = saved;
     else if (window.matchMedia('(prefers-color-scheme: dark)').matches) mode = 'dark';
   } catch (e) {}

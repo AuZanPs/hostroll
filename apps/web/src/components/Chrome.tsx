@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Navigate, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { PLANS } from '@sorot/shared';
+import { PLANS } from '@hostroll/shared';
 import { signOut, useSession } from '../lib/auth-client';
 import { useMe } from '../lib/queries';
 import { currentMode, setMode, type Mode } from '../lib/theme';
-import { Button, ButtonLink } from './Button';
+import { Button, ButtonLink, button } from './Button';
 import {
+  AlertIcon,
   CalendarIcon,
   CardIcon,
   HomeIcon,
@@ -14,29 +15,33 @@ import {
   LogOutIcon,
   LogoMark,
   MoonIcon,
+  RefreshIcon,
+  SettingsIcon,
   SunIcon,
   WalletIcon,
 } from './icons';
+import { DashboardSkeleton } from './Skeleton';
 import { Onboarding } from '../screens/Onboarding';
 
 export function Wordmark() {
   return (
     <span className="wordmark">
       <LogoMark className="wordmark__mark" size={24} />
-      <span>Sorot</span>
+      <span>Hostroll</span>
     </span>
   );
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const [mode, setLocal] = useState<Mode>('light');
   useEffect(() => setLocal(currentMode()), []);
   const next = mode === 'dark' ? 'light' : 'dark';
   return (
     <Button
       variant="ghost"
-      size="icon-sm"
-      aria-label={mode === 'dark' ? 'Pakai tema terang' : 'Pakai tema gelap'}
+      size="icon"
+      className={className}
+      aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
       onClick={() => {
         setMode(next);
         setLocal(next);
@@ -47,12 +52,47 @@ export function ThemeToggle() {
   );
 }
 
-export function Loading({ label = 'Memuat' }: { label?: string }) {
+/** A small spinner, for a button-sized or receipt-sized wait. */
+export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+    <div className="flex min-h-[160px] items-center justify-center" role="status" aria-live="polite">
       <span className="size-6 animate-spin rounded-full border-2 border-[var(--line-strong)] border-r-transparent" />
       <span className="sr-only">{label}</span>
     </div>
+  );
+}
+
+/** What failed, in a sentence, and one way to try again. */
+export function ErrorState({
+  message,
+  onRetry,
+  retrying,
+}: {
+  message: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-4 border-y border-border py-6" role="alert">
+      <p className="flex items-start gap-2">
+        <AlertIcon size={20} className="mt-0.5 shrink-0 text-error" />
+        <span>{message}</span>
+      </p>
+      {onRetry ? (
+        <Button variant="secondary" onClick={onRetry} pending={retrying}>
+          <RefreshIcon />
+          Try again
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function SkipLink() {
+  return (
+    <a href="#main" className="skip-link">
+      Skip to content
+    </a>
   );
 }
 
@@ -61,42 +101,49 @@ export function PublicLayout() {
   const { data } = useSession();
   return (
     <>
+      <SkipLink />
+      <ScrollRestoration />
       <header className="site-header">
         <div className="site-header__inner">
-          <Link to="/" aria-label="Sorot, beranda">
+          <Link to="/" aria-label="Hostroll, home" className="shrink-0 rounded-[var(--radius-button)]">
             <Wordmark />
           </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Utama">
-            <a className="nav-link" href="/#cara-kerja">
-              Cara kerja
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+            <a className="nav-link" href="/#how-it-works">
+              How it works
             </a>
-            <a className="nav-link" href="/#harga">
-              Harga
+            <a className="nav-link" href="/#example">
+              Pay example
             </a>
-            <a className="nav-link" href="/#tanya">
-              Tanya jawab
+            <a className="nav-link" href="/#pricing">
+              Pricing
+            </a>
+            <a className="nav-link" href="/#faq">
+              FAQ
             </a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
+            <ThemeToggle className="hidden min-[400px]:inline-flex" />
             {data?.user ? (
-              <ButtonLink to="/app" variant="primary" size="sm" className="rounded-full px-4">
-                Buka dasbor
+              <ButtonLink to="/app" variant="primary" size="sm" className="h-10 rounded-full px-4">
+                Open dashboard
               </ButtonLink>
             ) : (
               <>
-                <ButtonLink to="/masuk" variant="ghost" size="sm" className="rounded-full px-4">
-                  Masuk
+                <ButtonLink to="/sign-in" variant="ghost" size="sm" className="h-10 rounded-full px-3 sm:px-4">
+                  Sign in
                 </ButtonLink>
-                <ButtonLink to="/daftar" variant="primary" size="sm" className="rounded-full px-4">
-                  Coba gratis
+                <ButtonLink to="/sign-up" variant="primary" size="sm" className="h-10 rounded-full px-3 sm:px-4">
+                  Try it free
                 </ButtonLink>
               </>
             )}
           </div>
         </div>
       </header>
-      <Outlet />
+      <div id="main" tabIndex={-1} className="outline-none">
+        <Outlet />
+      </div>
       <SiteFooter />
     </>
   );
@@ -108,24 +155,28 @@ function SiteFooter() {
       <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 py-10 md:flex-row md:items-start md:justify-between md:px-11">
         <div className="max-w-sm">
           <Wordmark />
-          <p className="mt-3 text-sm text-muted-foreground">
-            Jadwal, GMV, dan gaji host live untuk toko online Indonesia.
-          </p>
+          <p className="mt-3 text-sm text-muted-foreground">Schedules, GMV and pay for live-selling hosts.</p>
         </div>
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground" aria-label="Kaki halaman">
-          <a href="/#harga" className="hover:text-foreground">
-            Harga
-          </a>
-          <Link to="/syarat" className="hover:text-foreground">
-            Syarat layanan
-          </Link>
-          <Link to="/privasi" className="hover:text-foreground">
-            Privasi
-          </Link>
-          <Link to="/refund" className="hover:text-foreground">
-            Kebijakan refund
-          </Link>
-        </nav>
+        <div className="flex flex-col gap-4 md:items-end">
+          <nav className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground" aria-label="Footer">
+            <a href="/#pricing" className="inline-flex min-h-11 items-center hover:text-foreground">
+              Pricing
+            </a>
+            <Link to="/terms" className="inline-flex min-h-11 items-center hover:text-foreground">
+              Terms of service
+            </Link>
+            <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-foreground">
+              Privacy
+            </Link>
+            <Link to="/refunds" className="inline-flex min-h-11 items-center hover:text-foreground">
+              Refund policy
+            </Link>
+          </nav>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground min-[400px]:hidden">
+            Theme
+            <ThemeToggle />
+          </div>
+        </div>
       </div>
     </footer>
   );
@@ -133,30 +184,39 @@ function SiteFooter() {
 
 // ─── Signed-in workspace ──────────────────────────────────────────────────
 const APP_LINKS = [
-  { to: '/app', label: 'Ringkasan', short: 'Ringkasan', Icon: HomeIcon, end: true },
-  { to: '/app/jadwal', label: 'Jadwal live', short: 'Jadwal', Icon: CalendarIcon, end: false },
-  { to: '/app/host', label: 'Host', short: 'Host', Icon: HostsIcon, end: false },
-  { to: '/app/gaji', label: 'Gaji', short: 'Gaji', Icon: WalletIcon, end: false },
-  { to: '/app/langganan', label: 'Langganan', short: 'Paket', Icon: CardIcon, end: false },
+  { to: '/app', label: 'Overview', short: 'Overview', Icon: HomeIcon, end: true },
+  { to: '/app/schedule', label: 'Schedule', short: 'Schedule', Icon: CalendarIcon, end: false },
+  { to: '/app/hosts', label: 'Hosts', short: 'Hosts', Icon: HostsIcon, end: false },
+  { to: '/app/payroll', label: 'Payroll', short: 'Payroll', Icon: WalletIcon, end: false },
+  { to: '/app/billing', label: 'Billing', short: 'Plan', Icon: CardIcon, end: false },
 ];
 
 export function AppLayout() {
   const session = useSession();
   const location = useLocation();
   const me = useMe();
-  if (session.isPending) return <Loading />;
-  if (!session.data?.user) {
-    return <Navigate to={`/masuk?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
-  }
-  if (me.isPending) return <Loading />;
-  if (me.isError) {
+  if (session.isPending || (session.data?.user && me.isPending)) {
     return (
-      <div className="shell">
-        <p className="notice notice--error">Dasbor gagal dimuat. Muat ulang halaman ini.</p>
-      </div>
+      <main className="shell">
+        <DashboardSkeleton />
+      </main>
     );
   }
-  if (!me.data.workspace) return <Onboarding />;
+  if (!session.data?.user) {
+    return <Navigate to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  }
+  if (me.isError) {
+    return (
+      <main className="shell">
+        <ErrorState
+          message="Your dashboard did not load."
+          onRetry={() => me.refetch()}
+          retrying={me.isFetching}
+        />
+      </main>
+    );
+  }
+  if (!me.data?.workspace) return <Onboarding />;
   return (
     <AppChrome shopName={me.data.workspace.name} plan={PLANS[me.data.workspace.effectivePlan].name}>
       <Outlet />
@@ -174,12 +234,14 @@ function AppChrome({ children, shopName, plan }: { children: ReactNode; shopName
   };
   return (
     <>
+      <SkipLink />
+      <ScrollRestoration />
       <header className="site-header">
         <div className="site-header__inner">
-          <Link to="/app" aria-label="Sorot, ringkasan">
+          <Link to="/app" aria-label="Hostroll, overview" className="shrink-0 rounded-[var(--radius-button)]">
             <Wordmark />
           </Link>
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Dasbor">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Dashboard">
             {APP_LINKS.map(({ to, label, Icon, end }) => (
               <NavLink key={to} to={to} end={end} className="nav-link">
                 <Icon size={18} />
@@ -187,20 +249,35 @@ function AppChrome({ children, shopName, plan }: { children: ReactNode; shopName
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <div className="hidden text-right sm:block">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+            <Link
+              to="/app/settings"
+              className="hidden min-w-0 rounded-[var(--radius-button)] px-2 py-1 text-right sm:block lg:hidden xl:block"
+            >
               <div className="max-w-[180px] truncate text-sm font-medium">{shopName}</div>
-              <div className="text-xs text-muted-foreground">Paket {plan}</div>
-            </div>
+              <div className="text-xs text-muted-foreground">{plan} plan</div>
+            </Link>
             <ThemeToggle />
-            <Button variant="ghost" size="icon-sm" onClick={out} aria-label="Keluar">
+            <NavLink
+              to="/app/settings"
+              aria-label="Settings"
+              title="Settings"
+              className={({ isActive }) =>
+                button({ variant: 'ghost', size: 'icon', class: isActive ? 'bg-[var(--selection)]' : '' })
+              }
+            >
+              <SettingsIcon />
+            </NavLink>
+            <Button variant="ghost" size="icon" className="hidden sm:inline-flex" onClick={out} aria-label="Sign out" title="Sign out">
               <LogOutIcon />
             </Button>
           </div>
         </div>
       </header>
-      <main className="shell">{children}</main>
-      <nav className="dock lg:hidden" aria-label="Dasbor">
+      <main id="main" tabIndex={-1} className="shell outline-none">
+        {children}
+      </main>
+      <nav className="dock lg:hidden" aria-label="Dashboard">
         {APP_LINKS.map(({ to, short, Icon, end }) => (
           <NavLink key={to} to={to} end={end}>
             <Icon size={22} />
@@ -218,12 +295,12 @@ export function PageHead({
   action,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+      <div className="min-w-0">
         <h1 className="page-title">{title}</h1>
         {description ? <p className="mt-2 max-w-[65ch] text-muted-foreground">{description}</p> : null}
       </div>
@@ -232,10 +309,11 @@ export function PageHead({
   );
 }
 
+/** One sentence and, where there is one, the next thing to do. */
 export function Empty({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="card flex flex-col items-start gap-4 p-6">
-      <p className="text-muted-foreground">{title}</p>
+    <div className="flex flex-col items-start gap-4 border-y border-border py-8">
+      <p className="max-w-[60ch] text-muted-foreground">{title}</p>
       {action}
     </div>
   );

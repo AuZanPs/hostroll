@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  PLANS,
   PLATFORM_LABELS,
   formatDuration,
   formatRupiah,
@@ -8,13 +9,15 @@ import {
   wibTime,
   formatDateId,
   type LiveSession,
-} from '@sorot/shared';
+} from '@hostroll/shared';
 import { Link } from 'react-router';
 import { ButtonLink } from '../components/Button';
-import { Empty, Loading, PageHead } from '../components/Chrome';
-import { AlertIcon, PlusIcon } from '../components/icons';
+import { Empty, ErrorState, PageHead } from '../components/Chrome';
+import { DashboardSkeleton } from '../components/Skeleton';
+import { AlertIcon, CalendarIcon, PlusIcon } from '../components/icons';
 import { api } from '../lib/api';
 import { useHosts } from '../lib/queries';
+import { useTitle } from '../lib/title';
 
 type DashboardData = {
   weekStart: string;
@@ -44,27 +47,34 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
 }
 
 export function Dashboard() {
-  const { data, isPending, isError } = useQuery({
+  useTitle('Overview');
+  const { data, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api<DashboardData>('/api/dashboard'),
   });
   const hosts = useHosts();
   const hostName = (id: string | null) =>
-    id ? (hosts.data?.find((h) => h.id === id)?.name ?? 'Host dihapus') : 'Belum ada host';
+    id ? (hosts.data?.find((h) => h.id === id)?.name ?? 'Removed host') : 'No host yet';
 
-  if (isPending) return <Loading />;
-  if (isError) return <p className="notice notice--error">Ringkasan gagal dimuat. Muat ulang halaman ini.</p>;
+  if (isPending) return <DashboardSkeleton />;
+  if (isError)
+    return (
+      <>
+        <PageHead title="Overview" />
+        <ErrorState message="Your overview did not load." onRetry={() => refetch()} retrying={isFetching} />
+      </>
+    );
 
   if (data.hostCount === 0) {
     return (
       <>
-        <PageHead title="Ringkasan" description="Mulai dengan menambahkan host, lalu susun jadwal live minggu ini." />
+        <PageHead title="Overview" description="Start by adding a host, then build this week’s live schedule." />
         <Empty
-          title="Belum ada host. Tambahkan host pertama beserta skema gajinya."
+          title="No hosts yet. Add your first host and how they are paid."
           action={
-            <ButtonLink to="/app/host?baru=1" variant="primary">
+            <ButtonLink to="/app/hosts?new=1" variant="primary">
               <PlusIcon />
-              Tambah host
+              Add a host
             </ButtonLink>
           }
         />
@@ -75,39 +85,43 @@ export function Dashboard() {
   return (
     <>
       <PageHead
-        title="Ringkasan"
-        description={`Minggu ini, mulai ${formatDateId(data.weekStart)}.`}
+        title="Overview"
+        description={`This week, from ${formatDateId(data.weekStart)}.`}
         action={
-          <ButtonLink to="/app/jadwal" variant="primary">
-            <PlusIcon />
-            Atur jadwal
+          <ButtonLink to="/app/schedule" variant="primary">
+            <CalendarIcon />
+            Open schedule
           </ButtonLink>
         }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="GMV minggu ini" value={formatRupiahShort(data.week.gmv)} note={formatRupiah(data.week.gmv)} />
-        <Metric label="Jam live" value={formatDuration(data.week.minutes)} note={`${data.week.sessionsDone} sesi selesai`} />
+        <Metric label="GMV this week" value={formatRupiahShort(data.week.gmv)} note={formatRupiah(data.week.gmv)} />
         <Metric
-          label="Sesi terjadwal"
-          value={String(data.week.scheduled)}
-          note={data.week.unassigned > 0 ? `${data.week.unassigned} belum ada host` : 'Semua sudah ada host'}
+          label="Hours live"
+          value={formatDuration(data.week.minutes)}
+          note={`${data.week.sessionsDone} ${data.week.sessionsDone === 1 ? 'session' : 'sessions'} done`}
         />
-        <Metric label="Tidak hadir" value={String(data.week.noShows)} note="Minggu ini" />
+        <Metric
+          label="Sessions scheduled"
+          value={String(data.week.scheduled)}
+          note={data.week.unassigned > 0 ? `${data.week.unassigned} without a host` : 'Every session has a host'}
+        />
+        <Metric label="No-shows" value={String(data.week.noShows)} note="This week" />
       </div>
 
       {data.needsResult.length > 0 ? (
         <section className="mt-10">
           <h2 className="section-title flex items-center gap-2">
             <AlertIcon size={20} />
-            Hasil live belum diisi
+            Results to fill in
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">Isi GMV-nya supaya gaji host terhitung benar.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Enter their GMV so host pay adds up correctly.</p>
           <ul className="mt-4 divide-y divide-[var(--line)] border-y border-border">
             {data.needsResult.map((s) => (
               <li key={s.id}>
                 <Link
-                  to={`/app/jadwal?minggu=${wibDate(s.startsAt)}&sesi=${s.id}`}
-                  className="flex min-h-[56px] items-center justify-between gap-4 py-3 hover:bg-muted"
+                  to={`/app/schedule?week=${wibDate(s.startsAt)}&session=${s.id}`}
+                  className="-mx-2 flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[var(--radius-button)] px-2 py-3 hover:bg-muted"
                 >
                   <span>
                     <span className="font-medium">{hostName(s.hostId)}</span>
@@ -129,13 +143,19 @@ export function Dashboard() {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-2">
         <section>
-          <h2 className="section-title">Live berikutnya</h2>
+          <h2 className="section-title">Up next</h2>
           {data.next.length === 0 ? (
-            <p className="mt-4 text-muted-foreground">Tidak ada live lagi minggu ini.</p>
+            <div className="mt-4 flex flex-col items-start gap-3">
+              <p className="text-muted-foreground">No more lives scheduled this week.</p>
+              <ButtonLink to="/app/schedule" variant="secondary" size="sm">
+                <PlusIcon />
+                Add a session
+              </ButtonLink>
+            </div>
           ) : (
             <ul className="mt-4 divide-y divide-[var(--line)] border-y border-border">
               {data.next.map((s) => (
-                <li key={s.id} className="flex min-h-[56px] items-center justify-between gap-4 py-3">
+                <li key={s.id} className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
                   <span>
                     <span className={s.hostId ? 'font-medium' : 'font-medium text-error'}>{hostName(s.hostId)}</span>
                     <span className="text-muted-foreground"> · {PLATFORM_LABELS[s.platform]}</span>
@@ -149,16 +169,16 @@ export function Dashboard() {
           )}
         </section>
         <section>
-          <h2 className="section-title">GMV per jam, 30 hari terakhir</h2>
+          <h2 className="section-title">GMV per hour, last 30 days</h2>
           {data.rankingLocked ? (
             <p className="mt-4 text-muted-foreground">
-              Peringkat host ada di paket Studio.{' '}
-              <Link to="/app/langganan" className="font-medium text-foreground underline underline-offset-4">
-                Lihat paket
+              The host ranking is on the {PLANS.studio.name} plan.{' '}
+              <Link to="/app/billing" className="font-medium text-foreground underline underline-offset-4">
+                See plans
               </Link>
             </p>
           ) : data.ranking.length === 0 ? (
-            <p className="mt-4 text-muted-foreground">Peringkat muncul setelah ada live yang selesai.</p>
+            <p className="mt-4 text-muted-foreground">The ranking appears once a live has been recorded as done.</p>
           ) : (
             <ol className="mt-4 space-y-3">
               {data.ranking.map((r, i) => {
@@ -169,7 +189,7 @@ export function Dashboard() {
                       <span className="font-medium">
                         <span className={i === 0 ? 'text-gold' : 'text-muted-foreground'}>{i + 1}.</span> {r.hostName}
                       </span>
-                      <span className="tabular-nums">{formatRupiahShort(r.gmvPerHour)}/jam</span>
+                      <span className="tabular-nums">{formatRupiahShort(r.gmvPerHour)}/hr</span>
                     </div>
                     <div className="mt-1.5 h-1.5 rounded-full bg-[var(--line)]">
                       <div

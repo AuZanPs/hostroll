@@ -1,54 +1,58 @@
 import { Link } from 'react-router';
+import { useTitle } from '../lib/title';
 
 const PAGES = {
-  syarat: {
-    title: 'Syarat layanan',
+  terms: {
+    title: 'Terms of service',
     body: (
       <>
-        <p>Syarat ini berlaku untuk pemakaian Sorot oleh pemilik toko dan timnya.</p>
-        <h2>Akun dan data</h2>
+        <p>These terms apply to shop owners and their teams using Hostroll.</p>
+        <h2>Your account and data</h2>
         <p>
-          Kamu bertanggung jawab atas akun dan isian di dalamnya, termasuk data host dan angka GMV. Sorot menghitung gaji dari
-          data yang kamu masukkan; periksa slip sebelum membayar host.
+          You are responsible for your account and what you enter into it, including host details and GMV figures. Hostroll
+          works out pay from the data you enter, so check each payslip before you pay a host.
         </p>
-        <h2>Paket berbayar</h2>
+        <h2>Paid plans</h2>
         <ul>
-          <li>Paket Toko dan Studio dibeli per 30 hari dan tidak diperpanjang otomatis.</li>
-          <li>Saat masa aktif habis, toko kembali ke paket Gratis. Data tidak dihapus.</li>
-          <li>Harga dapat berubah; perubahan tidak memengaruhi masa aktif yang sudah dibayar.</li>
+          <li>Paid plans are bought for 30 days at a time and do not renew automatically.</li>
+          <li>When a plan ends, your shop goes back to the free plan. Your data is not deleted.</li>
+          <li>Prices may change; a change never affects a period you have already paid for.</li>
         </ul>
-        <h2>Pemakaian yang dilarang</h2>
-        <p>Jangan memakai Sorot untuk menyimpan data yang melanggar hukum atau data pribadi orang tanpa dasar yang sah.</p>
+        <h2>What you may not do</h2>
+        <p>Do not use Hostroll to store unlawful data, or other people’s personal data without a lawful basis.</p>
       </>
     ),
   },
-  privasi: {
-    title: 'Kebijakan privasi',
+  privacy: {
+    title: 'Privacy policy',
     body: (
       <>
-        <p>Kami menyimpan sesedikit mungkin data, sesuai UU Pelindungan Data Pribadi.</p>
-        <h2>Yang kami simpan</h2>
+        <p>We keep as little data as we can, in line with Indonesia’s Personal Data Protection Law.</p>
+        <h2>What we store</h2>
         <ul>
-          <li>Nama dan email pemilik akun.</li>
-          <li>Nama host, nomor WhatsApp (opsional), skema gaji, jadwal, dan hasil live yang kamu masukkan.</li>
-          <li>Riwayat pembayaran paket. Data kartu atau rekening diproses oleh Midtrans, tidak disimpan oleh Sorot.</li>
+          <li>The account owner’s name and email.</li>
+          <li>Host names, optional WhatsApp numbers, pay schemes, schedules and the live results you enter.</li>
+          <li>Your plan payment history. Card and bank details are handled by Midtrans and never stored by Hostroll.</li>
         </ul>
-        <h2>Link slip gaji</h2>
-        <p>Siapa pun yang memegang link slip bisa membukanya. Kirim link hanya ke host yang bersangkutan.</p>
-        <h2>Menghapus data</h2>
-        <p>Kamu bisa menghapus host dan sesi kapan saja. Untuk menghapus seluruh akun, hubungi kami lewat email.</p>
+        <h2>Payslip links</h2>
+        <p>Anyone who has a payslip link can open it. Only send a link to the host it belongs to.</p>
+        <h2>Deleting your data</h2>
+        <p>
+          You can delete hosts and sessions at any time. To delete your whole account and shop, use the danger zone in
+          Settings; it removes everything at once.
+        </p>
       </>
     ),
   },
-  refund: {
-    title: 'Kebijakan refund',
+  refunds: {
+    title: 'Refund policy',
     body: (
       <>
-        <p>Paket dibeli per 30 hari tanpa perpanjangan otomatis, jadi tidak ada tagihan yang tidak kamu setujui.</p>
+        <p>Plans are bought for 30 days without automatic renewal, so you are never charged for something you did not approve.</p>
         <ul>
-          <li>Refund penuh bisa diminta dalam 7 hari setelah pembayaran pertama untuk sebuah paket.</li>
-          <li>Pembayaran ganda karena gangguan sistem selalu dikembalikan.</li>
-          <li>Refund dikirim ke metode pembayaran asal melalui Midtrans dalam 14 hari kerja.</li>
+          <li>You can ask for a full refund within 7 days of your first payment for a plan.</li>
+          <li>Duplicate payments caused by a system fault are always refunded.</li>
+          <li>Refunds go back to the original payment method through Midtrans within 14 working days.</li>
         </ul>
       </>
     ),
@@ -57,6 +61,7 @@ const PAGES = {
 
 export function Legal({ page }: { page: keyof typeof PAGES }) {
   const { title, body } = PAGES[page];
+  useTitle(title);
   return (
     <main className="mx-auto max-w-[760px] px-6 py-16 md:px-11">
       <h1 className="page-title">{title}</h1>
@@ -65,14 +70,17 @@ export function Legal({ page }: { page: keyof typeof PAGES }) {
   );
 }
 
-export function NotFound() {
-  return (
-    <main className="mx-auto max-w-[760px] px-6 py-24 md:px-11">
-      <h1 className="page-title">Halaman tidak ditemukan</h1>
-      <p className="mt-3 text-muted-foreground">Link ini mungkin salah ketik atau sudah tidak dipakai.</p>
-      <Link to="/" className="mt-6 inline-block font-medium underline underline-offset-4">
-        Kembali ke beranda
+export function NotFound({ inApp = false }: { inApp?: boolean }) {
+  useTitle('Page not found');
+  const content = (
+    <>
+      <h1 className="page-title">Page not found</h1>
+      <p className="mt-3 text-muted-foreground">This link may have a typo, or it is no longer in use.</p>
+      <Link to={inApp ? '/app' : '/'} className="mt-6 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+        {inApp ? 'Back to overview' : 'Back to the homepage'}
       </Link>
-    </main>
+    </>
   );
+  if (inApp) return <div className="py-12">{content}</div>;
+  return <main className="mx-auto max-w-[760px] px-6 py-24 md:px-11">{content}</main>;
 }

@@ -21,9 +21,9 @@ export const button = tv({
         'bg-transparent text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-secondary',
       ghost: 'bg-transparent text-foreground hover:bg-secondary',
       quiet: 'bg-transparent text-muted-foreground hover:bg-secondary hover:text-foreground',
-      danger: 'bg-error text-[var(--bg)] hover:opacity-90',
-      cobalt:
-        'bg-cobalt text-[var(--on-cobalt)] hover:bg-[var(--cobalt-strong)] shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]',
+      danger: 'bg-error text-[var(--on-accent)] hover:opacity-90 dark:text-[var(--bg)]',
+      brand:
+        'bg-brand text-[var(--on-brand)] hover:bg-[var(--brand-strong)] shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]',
       hero: 'bg-transparent text-[var(--on-hero)] shadow-[inset_0_0_0_1px_rgb(240_242_244/0.35)] hover:bg-[rgb(240_242_244/0.08)]',
     },
     size: {

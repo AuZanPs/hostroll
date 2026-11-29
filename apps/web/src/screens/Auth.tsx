@@ -1,50 +1,75 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { PLANS, isPaidPlan } from '@hostroll/shared';
 import { Button } from '../components/Button';
-import { Field } from '../components/Field';
+import { Field, focusFirstInvalid } from '../components/Field';
 import { safeNext, signIn, signUp, useSession } from '../lib/auth-client';
+import { EMAIL_RE } from '../lib/format';
+import { useTitle } from '../lib/title';
 
 /** Better Auth answers with codes; the person reads a sentence. */
 function authError(code: string | undefined): string {
   switch (code) {
     case 'INVALID_EMAIL_OR_PASSWORD':
-      return 'Email atau kata sandi salah.';
+      return 'That email and password do not match.';
     case 'USER_ALREADY_EXISTS':
     case 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL':
-      return 'Email ini sudah terdaftar. Masuk saja.';
+      return 'This email already has an account. Sign in instead.';
     case 'PASSWORD_TOO_SHORT':
-      return 'Kata sandi minimal 8 karakter.';
+      return 'Use at least 8 characters for your password.';
     case 'INVALID_EMAIL':
-      return 'Format email belum benar.';
+      return 'That email address does not look right.';
     default:
-      return 'Belum berhasil. Coba lagi sebentar lagi.';
+      return 'That did not work. Try again in a moment.';
   }
 }
 
-export function AuthScreen({ mode }: { mode: 'masuk' | 'daftar' }) {
+type Mode = 'sign-in' | 'sign-up';
+
+export function AuthScreen({ mode }: { mode: Mode }) {
+  const signingUp = mode === 'sign-up';
+  useTitle(signingUp ? 'Create an account' : 'Sign in');
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const session = useSession();
+  const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const plan = params.get('paket');
-  const next = plan ? `/app/langganan?paket=${encodeURIComponent(plan)}` : safeNext(params.get('next'));
+  const plan = params.get('plan');
+  const next = plan ? `/app/billing?plan=${encodeURIComponent(plan)}` : safeNext(params.get('next'));
 
   if (session.data?.user) return <Navigate to={next} replace />;
 
+  const errors = {
+    email: !email.trim() ? 'Enter your email.' : !EMAIL_RE.test(email.trim()) ? 'That email address does not look right.' : null,
+    password: !password
+      ? 'Enter your password.'
+      : signingUp && password.length < 8
+        ? 'Use at least 8 characters.'
+        : null,
+  };
+  const show = (k: keyof typeof errors) => (submitted || touched[k] ? errors[k] : null);
+  const ready = email.trim() !== '' && password !== '';
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitted(true);
     setError(null);
+    if (errors.email || errors.password) {
+      focusFirstInvalid(form.current);
+      return;
+    }
     setPending(true);
-    const res =
-      mode === 'daftar'
-        ? await signUp.email({ name: name.trim() || email.split('@')[0] || 'Pemilik', email, password })
-        : await signIn.email({ email, password });
+    const res = signingUp
+      ? await signUp.email({ name: name.trim() || email.split('@')[0] || 'Owner', email: email.trim(), password })
+      : await signIn.email({ email: email.trim(), password });
     setPending(false);
     if (res.error) {
       setError(authError(res.error.code));
@@ -54,48 +79,70 @@ export function AuthScreen({ mode }: { mode: 'masuk' | 'daftar' }) {
     navigate(next, { replace: true });
   };
 
-  const other = mode === 'daftar' ? 'masuk' : 'daftar';
+  const other = signingUp ? '/sign-in' : '/sign-up';
   const query = params.toString() ? `?${params.toString()}` : '';
+  const blur = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }));
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-72px)] max-w-[420px] flex-col justify-center px-6 py-16">
-      <h1 className="page-title">{mode === 'daftar' ? 'Buat akun toko' : 'Masuk ke Sorot'}</h1>
+      <h1 className="page-title">{signingUp ? 'Create your shop account' : 'Sign in to Hostroll'}</h1>
       <p className="mt-2 text-muted-foreground">
-        {mode === 'daftar'
-          ? 'Gratis untuk 2 host. Pindah paket kapan saja.'
-          : 'Lanjutkan jadwal dan gaji host kamu.'}
+        {signingUp
+          ? plan && isPaidPlan(plan)
+            ? `Start free, then pick up the ${PLANS[plan].name} plan right after.`
+            : `Free for ${PLANS.free.hostLimit} hosts. Change plans any time.`
+          : 'Pick up your host schedule and payroll where you left off.'}
       </p>
-      <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
-        {mode === 'daftar' ? (
-          <Field label="Nama kamu">
+      <form ref={form} onSubmit={submit} className="mt-8 space-y-5" noValidate>
+        {signingUp ? (
+          <Field label="Your name" optional>
             {(id) => (
-              <input id={id} className="control" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+              <input
+                id={id}
+                className="control"
+                autoComplete="name"
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             )}
           </Field>
         ) : null}
-        <Field label="Email">
-          {(id) => (
+        <Field label="Email" error={show('email')}>
+          {(id, d, invalid) => (
             <input
               id={id}
               type="email"
+              inputMode="email"
               required
               className="control"
               autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-describedby={d}
+              aria-invalid={invalid || undefined}
               value={email}
+              onBlur={blur('email')}
               onChange={(e) => setEmail(e.target.value)}
             />
           )}
         </Field>
-        <Field label="Kata sandi" hint={mode === 'daftar' ? 'Minimal 8 karakter.' : undefined}>
-          {(id, describedBy) => (
+        <Field
+          label="Password"
+          hint={signingUp ? 'At least 8 characters.' : undefined}
+          error={show('password')}
+        >
+          {(id, d, invalid) => (
             <input
               id={id}
               type="password"
               required
               minLength={8}
               className="control"
-              aria-describedby={describedBy}
-              autoComplete={mode === 'daftar' ? 'new-password' : 'current-password'}
+              aria-describedby={d}
+              aria-invalid={invalid || undefined}
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
               value={password}
+              onBlur={blur('password')}
               onChange={(e) => setPassword(e.target.value)}
             />
           )}
@@ -105,25 +152,25 @@ export function AuthScreen({ mode }: { mode: 'masuk' | 'daftar' }) {
             {error}
           </p>
         ) : null}
-        <Button type="submit" variant="primary" size="lg" block pending={pending}>
-          {mode === 'daftar' ? 'Buat akun' : 'Masuk'}
+        <Button type="submit" variant="primary" size="lg" block pending={pending} disabled={!ready}>
+          {signingUp ? 'Create account' : 'Sign in'}
         </Button>
       </form>
       <p className="mt-6 text-sm text-muted-foreground">
-        {mode === 'daftar' ? 'Sudah punya akun? ' : 'Belum punya akun? '}
-        <Link to={`/${other}${query}`} className="font-medium text-foreground underline underline-offset-4">
-          {mode === 'daftar' ? 'Masuk' : 'Daftar gratis'}
+        {signingUp ? 'Already have an account? ' : 'New to Hostroll? '}
+        <Link to={`${other}${query}`} className="font-medium text-foreground underline underline-offset-4">
+          {signingUp ? 'Sign in' : 'Sign up free'}
         </Link>
       </p>
-      {mode === 'daftar' ? (
-        <p className="mt-4 text-xs text-faint">
-          Dengan mendaftar, kamu setuju dengan{' '}
-          <Link to="/syarat" className="underline">
-            Syarat layanan
+      {signingUp ? (
+        <p className="mt-4 text-[13px] text-muted-foreground">
+          By signing up you agree to the{' '}
+          <Link to="/terms" className="underline underline-offset-2">
+            Terms of service
           </Link>{' '}
-          dan{' '}
-          <Link to="/privasi" className="underline">
-            Kebijakan privasi
+          and the{' '}
+          <Link to="/privacy" className="underline underline-offset-2">
+            Privacy policy
           </Link>
           .
         </p>

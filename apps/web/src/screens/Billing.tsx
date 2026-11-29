@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { PLANS, formatDateId, formatRupiah, wibDate, type PlanId } from '@sorot/shared';
+import { PLANS, formatDateId, formatRupiah, isPaidPlan, wibDate, type PaidPlanId, type PlanId } from '@hostroll/shared';
 import { Button } from '../components/Button';
-import { Loading, PageHead } from '../components/Chrome';
+import { ErrorState, PageHead } from '../components/Chrome';
+import { HeadSkeleton, Skeleton } from '../components/Skeleton';
+import { useToast } from '../components/Toast';
 import { api, errorText } from '../lib/api';
+import { useTitle } from '../lib/title';
 import { PricingCards } from './Landing';
+
+type Payment = {
+  id: string;
+  plan: PaidPlanId;
+  amount: number;
+  status: 'pending' | 'paid' | 'failed' | 'expired' | 'refunded';
+  method: string | null;
+  createdAt: number;
+  paidAt: number | null;
+};
 
 type BillingData = {
   checkoutOpen: boolean;
@@ -13,30 +26,38 @@ type BillingData = {
   devSettle: boolean;
   plan: PlanId;
   planUntil: number | null;
-  payments: {
-    id: string;
-    plan: 'toko' | 'studio';
-    amount: number;
-    status: 'pending' | 'paid' | 'failed' | 'expired' | 'refunded';
-    method: string | null;
-    createdAt: number;
-    paidAt: number | null;
-  }[];
+  payments: Payment[];
 };
 
-const STATUS: Record<BillingData['payments'][number]['status'], string> = {
-  pending: 'Menunggu bayar',
-  paid: 'Lunas',
-  failed: 'Gagal',
-  expired: 'Kedaluwarsa',
-  refunded: 'Dikembalikan',
+const STATUS: Record<Payment['status'], string> = {
+  pending: 'Awaiting payment',
+  paid: 'Paid',
+  failed: 'Failed',
+  expired: 'Expired',
+  refunded: 'Refunded',
 };
+
+const STATUS_CHIP: Record<Payment['status'], string> = {
+  pending: 'chip',
+  paid: 'chip chip--ok',
+  failed: 'chip chip--bad',
+  expired: 'chip',
+  refunded: 'chip',
+};
+
+function methodLabel(method: string | null) {
+  if (!method) return null;
+  if (method === 'simulated') return 'Test payment';
+  return method.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+}
 
 export function Billing() {
+  useTitle('Billing');
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const [message, setMessage] = useState<string | null>(null);
-  const { data, isPending, isError } = useQuery({
+  const [message, setMessage] = useState<{ text: string; tone: 'ok' | 'warn' | 'error' } | null>(null);
+  const { data, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['billing'],
     queryFn: () => api<BillingData>('/api/billing'),
   });
@@ -54,125 +75,207 @@ export function Billing() {
     synced.current = true;
     api<{ status: string }>(`/api/billing/sync/${encodeURIComponent(order)}`, { method: 'POST' })
       .then(async (r) => {
-        setMessage(r.status === 'paid' ? 'Pembayaran diterima. Paket kamu sudah aktif.' : 'Pembayaran belum kami terima. Status di bawah akan berubah setelah lunas.');
+        setMessage(
+          r.status === 'paid'
+            ? { text: 'Payment received. Your plan is active now.', tone: 'ok' }
+            : { text: 'We have not received the payment yet. The status below updates once it is paid.', tone: 'warn' },
+        );
         await refresh();
       })
-      .catch(() => setMessage('Status pembayaran belum bisa dibaca. Coba muat ulang sebentar lagi.'));
+      .catch(() => setMessage({ text: 'We could not read the payment status yet. Reload in a moment.', tone: 'error' }));
     const next = new URLSearchParams(params);
     next.delete('order');
     setParams(next, { replace: true });
   }, [order]);
 
   const checkout = useMutation({
-    mutationFn: (plan: 'toko' | 'studio') =>
+    mutationFn: (plan: PaidPlanId) =>
       api<{ orderId: string; redirectUrl: string; simulated: boolean }>('/api/billing/checkout', {
         method: 'POST',
         json: { plan },
       }),
     onSuccess: async (r) => {
       if (r.simulated) {
-        setMessage(`Pesanan ${r.orderId} dibuat dalam mode uji lokal. Tandai lunas di riwayat di bawah.`);
         await refresh();
+        toast('Test order created. Mark it paid in the history below.');
         return;
       }
       window.location.assign(r.redirectUrl);
     },
-    onError: (err) => setMessage(errorText(err)),
+    onError: (err) => setMessage({ text: errorText(err), tone: 'error' }),
   });
   const devSettle = useMutation({
     mutationFn: (id: string) => api(`/api/billing/dev/settle/${encodeURIComponent(id)}`, { method: 'POST' }),
     onSuccess: async () => {
-      setMessage('Pesanan uji ditandai lunas. Paket kamu sudah aktif.');
       await refresh();
+      toast('Test order marked paid. Your plan is active.');
     },
-    onError: (err) => setMessage(errorText(err)),
+    onError: (err) => setMessage({ text: errorText(err), tone: 'error' }),
   });
 
-  // From the pricing page: /daftar?paket=toko lands here with the plan picked.
-  const wantedPlan = params.get('paket');
-  if (isPending) return <Loading />;
-  if (isError) return <p className="notice notice--error">Data langganan gagal dimuat.</p>;
+  const pick = (plan: PaidPlanId) => {
+    setMessage(null);
+    checkout.mutate(plan);
+  };
+
+  // From the pricing page: /sign-up?plan=shop lands here with the plan picked.
+  const wantedPlan = params.get('plan');
+
+  if (isPending) {
+    return (
+      <div role="status" aria-busy="true">
+        <span className="sr-only">Loading billing</span>
+        <HeadSkeleton action={false} />
+        <div className="mt-10 grid gap-4 lg:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="card space-y-4 p-6">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-8 w-36" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <>
+        <PageHead title="Billing" />
+        <ErrorState message="Your billing details did not load." onRetry={() => refetch()} retrying={isFetching} />
+      </>
+    );
+  }
 
   const current = PLANS[data.plan];
+  const canPay = data.checkoutOpen || data.devSettle;
   return (
     <>
       <PageHead
-        title="Langganan"
+        title="Billing"
         description={
-          data.plan === 'gratis'
-            ? 'Kamu di paket Gratis. Pilih paket untuk menambah host dan membuka link slip gaji.'
-            : `Paket ${current.name} aktif sampai ${formatDateId(wibDate(data.planUntil ?? Date.now()))}.`
+          data.plan === 'free'
+            ? `You are on the ${current.name} plan. Pick a plan to add more hosts and turn on payslip links.`
+            : `Your ${current.name} plan is active until ${formatDateId(wibDate(data.planUntil ?? Date.now()))}.`
         }
       />
       {message ? (
-        <p className="notice mb-6" role="status">
-          {message}
+        <p
+          className={`notice mb-6 ${message.tone === 'warn' ? 'notice--warn' : message.tone === 'error' ? 'notice--error' : ''}`}
+          role={message.tone === 'error' ? 'alert' : 'status'}
+        >
+          {message.text}
         </p>
       ) : null}
-      {!data.checkoutOpen && !data.devSettle ? (
-        <p className="notice notice--warn mb-6">Pembayaran belum dibuka. Paket berbayar bisa dibeli segera.</p>
-      ) : null}
+      {!canPay ? <p className="notice notice--warn mb-6">Payments are not open yet. Paid plans will be available soon.</p> : null}
       {data.checkoutOpen && data.sandbox ? (
-        <p className="notice notice--warn mb-6">Midtrans masih mode sandbox: pembayaran ini tidak menarik uang sungguhan.</p>
+        <p className="notice notice--warn mb-6">Midtrans is in sandbox mode: these payments do not move real money.</p>
       ) : null}
-      {wantedPlan === 'toko' || wantedPlan === 'studio' ? (
-        <p className="notice mb-6">
-          Kamu memilih paket {PLANS[wantedPlan].name}.{' '}
-          <button type="button" className="font-semibold underline underline-offset-4" onClick={() => checkout.mutate(wantedPlan)}>
-            Bayar {formatRupiah(PLANS[wantedPlan].priceIdr)}
-          </button>
-        </p>
+      {wantedPlan && isPaidPlan(wantedPlan) && canPay ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
+          <p>
+            You picked the {PLANS[wantedPlan].name} plan, {formatRupiah(PLANS[wantedPlan].priceIdr)} for 30 days.
+          </p>
+          <Button variant="primary" pending={checkout.isPending} onClick={() => pick(wantedPlan)}>
+            Pay {formatRupiah(PLANS[wantedPlan].priceIdr)}
+          </Button>
+        </div>
       ) : null}
-      <PricingCards current={data.plan} onPick={(p) => checkout.mutate(p)} />
-      <p className="mt-4 text-sm text-muted-foreground">
-        Bayar dengan QRIS, GoPay, ShopeePay, virtual account bank, atau kartu. Pindah ke paket lain berlaku saat itu juga dan
-        masa aktif dihitung ulang 30 hari.
+      <PricingCards
+        current={data.plan}
+        onPick={pick}
+        disabled={!canPay || checkout.isPending}
+        pendingPlan={checkout.isPending ? (checkout.variables ?? null) : null}
+      />
+      <p className="mt-4 max-w-[70ch] text-sm text-muted-foreground">
+        Pay with QRIS, GoPay, ShopeePay, a bank virtual account or a card. Switching plans takes effect at once, and the 30
+        days start again from the payment.
       </p>
 
       <section className="mt-12">
-        <h2 className="section-title">Riwayat pembayaran</h2>
+        <h2 className="section-title">Payment history</h2>
         {data.payments.length === 0 ? (
-          <p className="mt-3 text-muted-foreground">Belum ada pembayaran.</p>
+          <p className="mt-3 text-muted-foreground">No payments yet.</p>
         ) : (
-          <div className="card mt-4 overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  <th>Paket</th>
-                  <th className="num">Jumlah</th>
-                  <th>Status</th>
-                  <th>
-                    <span className="sr-only">Aksi</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.payments.map((p) => (
-                  <tr key={p.id}>
-                    <td>
+          <>
+            <ul className="row-list mt-4 sm:hidden">
+              {data.payments.map((p) => (
+                <li key={p.id} className="row-list__item flex-wrap">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">
+                      {PLANS[p.plan].name} · {formatRupiah(p.amount)}
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
                       {formatDateId(wibDate(p.createdAt))}
-                      <div className="text-[13px] text-muted-foreground">{p.id}</div>
-                    </td>
-                    <td>{PLANS[p.plan].name}</td>
-                    <td className="num">{formatRupiah(p.amount)}</td>
-                    <td>
-                      <span className={p.status === 'paid' ? 'chip chip--ok' : p.status === 'pending' ? 'chip' : 'chip chip--bad'}>
-                        {STATUS[p.status]}
-                      </span>
-                    </td>
-                    <td className="num">
-                      {p.status === 'pending' && data.devSettle && !data.checkoutOpen ? (
-                        <Button size="sm" variant="secondary" pending={devSettle.isPending} onClick={() => devSettle.mutate(p.id)}>
-                          Tandai lunas (uji)
-                        </Button>
-                      ) : null}
-                    </td>
+                      {methodLabel(p.method) ? ` · ${methodLabel(p.method)}` : ''}
+                    </span>
+                  </span>
+                  <span className={STATUS_CHIP[p.status]}>{STATUS[p.status]}</span>
+                  {p.status === 'pending' && data.devSettle && !data.checkoutOpen ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-10 w-full"
+                      pending={devSettle.isPending && devSettle.variables === p.id}
+                      onClick={() => devSettle.mutate(p.id)}
+                    >
+                      Mark paid (test)
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <div className="card mt-4 hidden overflow-x-auto sm:block">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Plan</th>
+                    <th className="num">Amount</th>
+                    <th>Status</th>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.payments.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        {formatDateId(wibDate(p.createdAt))}
+                        <div className="text-[13px] break-all text-muted-foreground">{p.id}</div>
+                      </td>
+                      <td>
+                        {PLANS[p.plan].name}
+                        {methodLabel(p.method) ? (
+                          <div className="text-[13px] text-muted-foreground">{methodLabel(p.method)}</div>
+                        ) : null}
+                      </td>
+                      <td className="num">{formatRupiah(p.amount)}</td>
+                      <td>
+                        <span className={STATUS_CHIP[p.status]}>{STATUS[p.status]}</span>
+                      </td>
+                      <td className="num">
+                        {p.status === 'pending' && data.devSettle && !data.checkoutOpen ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="h-10"
+                            pending={devSettle.isPending && devSettle.variables === p.id}
+                            onClick={() => devSettle.mutate(p.id)}
+                          >
+                            Mark paid (test)
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </>

@@ -10,7 +10,7 @@ import tailwindcss from '@tailwindcss/vite';
  * - proxy /api to `wrangler dev`, so cookies stay same-origin.
  */
 const spaShell = {
-  name: 'sorot:spa-shell',
+  name: 'hostroll:spa-shell',
   hooks: {
     'astro:config:setup': ({ command, injectScript }) => {
       if (command !== 'dev') return;

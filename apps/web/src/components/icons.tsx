@@ -24,6 +24,8 @@ import {
   Logout01Icon,
   Moon02Icon,
   PencilEdit02Icon,
+  RefreshIcon as Refresh,
+  Settings02Icon,
   Sun03Icon,
   Tick02Icon,
   UserGroupIcon,
@@ -67,11 +69,13 @@ export const LogOutIcon = make(Logout01Icon);
 export const MoonIcon = make(Moon02Icon);
 export const EditIcon = make(PencilEdit02Icon);
 export const SunIcon = make(Sun03Icon);
+export const RefreshIcon = make(Refresh);
+export const SettingsIcon = make(Settings02Icon);
 export const CheckIcon = make(Tick02Icon);
 export const HostsIcon = make(UserGroupIcon);
 export const WalletIcon = make(Wallet01Icon);
 
-/** The Sorot mark: a spotlight, four rays around a lit centre. */
+/** The Hostroll mark: a spotlight, four rays around a lit centre. */
 export function LogoMark({ size = 24, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">

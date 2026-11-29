@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Host, LiveSession, Workspace } from '@sorot/shared';
+import type { Host, LiveSession, Workspace } from '@hostroll/shared';
 import { api } from './api';
 
 export type Me = { user: { id: string; email: string; name: string | null }; workspace: Workspace | null };

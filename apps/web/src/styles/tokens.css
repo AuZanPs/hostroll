@@ -1,7 +1,15 @@
-/* Sorot tokens: the Bukulist monochrome system. Neutral surfaces and ink
+/* Hostroll tokens: the Bukulist monochrome system. Neutral surfaces and ink
    actions in both modes; colour is kept for a few jobs only:
-   - Cobalt: the one primary call to action on the public homepage.
-   - Live red: the on-air dot and nothing else; always with a word or glyph.
+   - Brand (on-air red-orange): the one primary call to action on the public
+     homepage, the live dot and the "on air" chip. Never a page or section
+     fill, always with text or a glyph, well under ten percent of a screen.
+     Measured (WCAG 2.x relative luminance, scripted, not by eye):
+       light #c4381e: white text on it 5.34:1, hover #a92f18 6.76:1;
+         as text on --bg 5.34:1, on --bg-deep 4.99:1, on --input 4.77:1,
+         on its 10% soft fill 4.60:1; edge against the ink hero 3.52:1.
+       dark #ff8a66: #111316 text on it 8.04:1, hover #ffa284 9.53:1;
+         as text on --bg 8.04:1, on --bg-elevated 7.38:1,
+         on its 16% soft fill 6.20:1.
    - Gold: money a host earned (payslip totals, the top rank).
    - Status: success, warning, error, always paired with text. */
 @font-face {
@@ -68,11 +76,11 @@
   --warning-ink: oklch(45% 0.1 70);
   --warning-soft: oklch(95% 0.05 85);
   --highlight: #8f6400;
-  --live: #d9162d;
-  --live-soft: color-mix(in oklch, var(--live) 10%, var(--bg));
-  --cobalt: #2563eb;
-  --cobalt-strong: #1d4ed8;
-  --on-cobalt: #ffffff;
+  --brand: #c4381e;
+  --brand-strong: #a92f18;
+  --on-brand: #ffffff;
+  --live: var(--brand);
+  --live-soft: color-mix(in srgb, var(--brand) 10%, var(--bg));
   --receipt-paper: #fdfdfb;
   --receipt-ink: #16181b;
   --hero-bg: #0f1216;
@@ -102,8 +110,11 @@
   --warning-ink: oklch(85% 0.12 85);
   --warning-soft: oklch(30% 0.05 85);
   --highlight: #f8c143;
-  --live: #ff6367;
-  --live-soft: color-mix(in oklch, var(--live) 16%, var(--bg));
+  --brand: #ff8a66;
+  --brand-strong: #ffa284;
+  --on-brand: #111316;
+  --live: var(--brand);
+  --live-soft: color-mix(in srgb, var(--brand) 16%, var(--bg));
   --hero-bg: #1a1c20;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
   --shadow-modal: 0 12px 40px rgb(0 0 0 / 0.5);

@@ -28,7 +28,7 @@
   --color-success: var(--success);
   --color-live: var(--live);
   --color-gold: var(--highlight);
-  --color-cobalt: var(--cobalt);
+  --color-brand: var(--brand);
   --font-sans: var(--font-body);
   --font-serif: var(--font-display);
   --font-mono: var(--font-mono);
@@ -36,6 +36,7 @@
 
 @layer base {
   html {
+    scroll-padding-top: 88px;
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-body);
@@ -72,7 +73,9 @@
     *::before,
     *::after {
       animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0s !important;
+      scroll-behavior: auto !important;
     }
   }
 }

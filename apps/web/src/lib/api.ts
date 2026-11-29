@@ -1,3 +1,5 @@
+import { PLANS } from '@hostroll/shared';
+
 /**
  * Every server call goes through `api()`. Same origin in production (the
  * Worker serves the app) and in dev (Vite proxies /api to wrangler dev), so
@@ -31,27 +33,41 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
 
 /** One sentence for the person, from an API error code. */
 export function errorText(err: unknown): string {
-  if (!(err instanceof ApiError)) return 'Koneksi terputus. Coba lagi sebentar lagi.';
+  if (!(err instanceof ApiError)) return 'The connection dropped. Try again in a moment.';
   switch (err.body.error) {
     case 'host_limit':
-      return `Paket kamu memuat ${String(err.body.limit)} host aktif. Naikkan paket atau nonaktifkan host lain.`;
+      return `Your plan covers ${String(err.body.limit)} active hosts. Upgrade, or deactivate another host first.`;
     case 'host_clash':
-      return 'Host ini sudah punya jadwal live di jam yang sama.';
+      return 'This host already has a live session at that time.';
     case 'plan_required':
-      return 'Fitur ini ada di paket Toko dan Studio.';
+      return `This feature is on the ${PLANS.shop.name} and ${PLANS.studio.name} plans.`;
     case 'host_has_history':
-      return 'Host ini sudah punya jadwal atau slip gaji. Nonaktifkan saja supaya riwayat gajinya tetap ada.';
+      return 'This host already has sessions or payslips. Deactivate them instead, so their pay history stays.';
     case 'rate_limited':
-      return 'Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.';
+      return 'Too many attempts. Wait a minute, then try again.';
     case 'checkout_closed':
-      return 'Pembayaran belum dibuka. Coba lagi nanti.';
+      return 'Payments are not open yet. Try again later.';
+    case 'host_name_taken':
+      return 'You already have a host with this name. Use a different name.';
+    case 'too_many_hosts':
+      return `A shop can keep up to ${String(err.body.limit)} hosts. Delete ones you no longer need.`;
+    case 'week_full':
+      return `A week can hold up to ${String(err.body.limit)} sessions.`;
+    case 'checkout_failed':
+      return 'The payment page did not open. Try again in a moment.';
+    case 'too_many_orders':
+      return 'You have started several payments in a short time. Wait a few minutes, then try again.';
+    case 'confirm_mismatch':
+      return 'The shop name you typed does not match.';
+    case 'not_found':
+      return 'We could not find that. It may have been deleted.';
     case 'invalid': {
       const issues = err.body.issues as { message: string }[] | undefined;
-      return issues?.[0]?.message ?? 'Periksa lagi isian kamu.';
+      return issues?.[0]?.message ?? 'Check the form and try again.';
     }
     case 'unauthorized':
-      return 'Sesi kamu berakhir. Masuk lagi.';
+      return 'Your session has ended. Sign in again.';
     default:
-      return 'Ada yang salah di server. Coba lagi.';
+      return 'Something went wrong on our side. Try again.';
   }
 }
