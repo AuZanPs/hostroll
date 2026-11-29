@@ -10,18 +10,18 @@ export function formatRupiah(amount: number): string {
   return rupiah.format(Math.round(amount));
 }
 
-/** "Rp12,5 jt" style for dashboard tiles where space is tight. */
+/** "Rp12.5M" style for dashboard tiles where space is tight. */
 export function formatRupiahShort(amount: number): string {
   const abs = Math.abs(amount);
   const sign = amount < 0 ? '-' : '';
-  const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
-  if (abs >= 1_000_000_000) return `${sign}Rp${fmt(abs / 1_000_000_000)} M`;
-  if (abs >= 1_000_000) return `${sign}Rp${fmt(abs / 1_000_000)} jt`;
-  if (abs >= 1_000) return `${sign}Rp${fmt(abs / 1_000)} rb`;
+  const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  if (abs >= 1_000_000_000) return `${sign}Rp${fmt(abs / 1_000_000_000)}B`;
+  if (abs >= 1_000_000) return `${sign}Rp${fmt(abs / 1_000_000)}M`;
+  if (abs >= 1_000) return `${sign}Rp${fmt(abs / 1_000)}K`;
   return formatRupiah(amount);
 }
 
-/** Basis points to a readable percent: 150 -> "1,5%". */
+/** Basis points to a readable percent: 150 -> "1.5%". */
 export function formatBps(bps: number): string {
-  return `${(bps / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
+  return `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
 }

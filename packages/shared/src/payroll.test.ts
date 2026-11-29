@@ -78,9 +78,9 @@ describe('WIB time helpers', () => {
 });
 
 describe('effectivePlan', () => {
-  it('falls back to Gratis once the pass ends', () => {
-    expect(effectivePlan('toko', 2_000, 1_000)).toBe('toko');
-    expect(effectivePlan('toko', 500, 1_000)).toBe('gratis');
-    expect(effectivePlan('studio', null, 1_000)).toBe('gratis');
+  it('falls back to Free once the pass ends', () => {
+    expect(effectivePlan('shop', 2_000, 1_000)).toBe('shop');
+    expect(effectivePlan('shop', 500, 1_000)).toBe('free');
+    expect(effectivePlan('studio', null, 1_000)).toBe('free');
   });
 });

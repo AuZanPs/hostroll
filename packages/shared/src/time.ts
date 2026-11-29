@@ -1,5 +1,5 @@
 /**
- * Every shop on Sorot runs on Jakarta time (WIB, UTC+7, no daylight saving).
+ * Every shop on Hostroll runs on Jakarta time (WIB, UTC+7, no daylight saving).
  * Instants are stored as UTC milliseconds; calendar days are `YYYY-MM-DD`
  * strings in WIB. Keeping the offset fixed makes day and month boundaries
  * exact on the Worker, which runs in UTC.
@@ -47,29 +47,30 @@ export function monthRange(month: string): { start: string; end: string } {
   return { start: `${year}-${pad(mon)}-01`, end: `${year}-${pad(mon)}-${pad(last)}` };
 }
 
-export const WEEKDAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
+/** Monday first, as the schedule board runs. */
+export const WEEKDAYS_ID = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const MONTHS_ID = [
-  'Januari',
-  'Februari',
-  'Maret',
+  'January',
+  'February',
+  'March',
   'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
+  'May',
+  'June',
+  'July',
+  'August',
   'September',
-  'Oktober',
+  'October',
   'November',
-  'Desember',
+  'December',
 ];
 
-/** "1 Desember 2026". */
+/** "1 December 2026". */
 export function formatDateId(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   return `${d} ${MONTHS_ID[(m ?? 1) - 1]} ${y}`;
 }
 
-/** "Desember 2026". */
+/** "December 2026". */
 export function formatMonthId(month: string): string {
   const [y, m] = month.split('-').map(Number);
   return `${MONTHS_ID[(m ?? 1) - 1]} ${y}`;
@@ -79,10 +80,10 @@ export function minutesBetween(startMs: number, endMs: number): number {
   return Math.max(0, Math.round((endMs - startMs) / 60_000));
 }
 
-/** "2 j 30 m" style duration. */
+/** "2h 30m" style duration. */
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m} m`;
-  return m === 0 ? `${h} j` : `${h} j ${m} m`;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }

@@ -6,27 +6,27 @@ const rupiah = z.number().int().min(0).max(100_000_000_000);
 // A real calendar day: 2026-02-31 matches the pattern but not the round trip.
 export const day = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal harus YYYY-MM-DD')
-  .refine((d) => wibDate(wibToMs(d)) === d, 'Tanggal tidak ada di kalender');
-const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam harus HH:MM');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
+  .refine((d) => wibDate(wibToMs(d)) === d, 'That date does not exist');
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM');
 
-export const PLATFORMS = ['tiktok', 'shopee', 'lazada', 'tokopedia', 'lainnya'] as const;
+export const PLATFORMS = ['tiktok', 'shopee', 'lazada', 'tokopedia', 'other'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const PLATFORM_LABELS: Record<Platform, string> = {
   tiktok: 'TikTok Shop',
   shopee: 'Shopee Live',
   lazada: 'Lazada Live',
   tokopedia: 'Tokopedia Play',
-  lainnya: 'Lainnya',
+  other: 'Other',
 };
 
 export const SESSION_STATUSES = ['scheduled', 'done', 'no_show', 'cancelled'] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 export const STATUS_LABELS: Record<SessionStatus, string> = {
-  scheduled: 'Terjadwal',
-  done: 'Selesai',
-  no_show: 'Tidak hadir',
-  cancelled: 'Dibatalkan',
+  scheduled: 'Scheduled',
+  done: 'Done',
+  no_show: 'No-show',
+  cancelled: 'Cancelled',
 };
 
 export const tierSchema = z.object({
@@ -35,12 +35,12 @@ export const tierSchema = z.object({
 });
 
 export const hostInput = z.object({
-  name: z.string().trim().min(1, 'Nama wajib diisi').max(80),
+  name: z.string().trim().min(1, 'Name is required').max(80),
   phone: z
     .string()
     .trim()
     .max(20)
-    .regex(/^[0-9+ -]*$/, 'Nomor hanya angka')
+    .regex(/^[0-9+ -]*$/, 'Use digits only')
     .optional()
     .default(''),
   hourlyRate: rupiah,
@@ -62,7 +62,7 @@ export const sessionInput = z
     end: clock,
     notes: z.string().trim().max(500).default(''),
   })
-  .refine((v) => v.start !== v.end, { message: 'Jam selesai harus beda dengan jam mulai', path: ['end'] });
+  .refine((v) => v.start !== v.end, { message: 'End time must differ from start time', path: ['end'] });
 export type SessionInput = z.infer<typeof sessionInput>;
 
 export const sessionResultInput = z.object({
@@ -75,11 +75,11 @@ export const sessionResultInput = z.object({
 export type SessionResultInput = z.infer<typeof sessionResultInput>;
 
 export const workspaceInput = z.object({
-  name: z.string().trim().min(1, 'Nama toko wajib diisi').max(80),
+  name: z.string().trim().min(1, 'Shop name is required').max(80),
 });
 
 export const checkoutInput = z.object({
-  plan: z.enum(PLAN_IDS).exclude(['gratis']),
+  plan: z.enum(PLAN_IDS).exclude(['free']),
 });
 
 export const monthParam = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
